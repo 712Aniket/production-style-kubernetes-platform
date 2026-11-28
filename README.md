@@ -1,138 +1,211 @@
-# Production-Style Kubernetes Platform
+# Production-Style Kubernetes Platform on Azure
 
-A production-oriented Kubernetes platform deployed on **Azure Kubernetes Service (AKS)** using Terraform, Docker, Helm, Prometheus and Grafana.
+A hands-on platform engineering project demonstrating how to package, validate, publish and operate a containerized application on **Azure Kubernetes Service (AKS)** using **Terraform, Docker, Kubernetes, Helm, GitHub Actions, GHCR, Argo CD, Prometheus and Grafana**.
 
-## Project status
+> **Current environment status — 28 November 2026:** The Project 3 AKS cluster and its Azure resource groups were intentionally destroyed after implementation and validation. This repository preserves the source, configuration examples and evidence; it is not currently a live deployment. The runbooks explain how to inspect, rebuild, operate and safely decommission the platform.
+>
+> **Important redeployment note:** The last recorded GitHub publication contained the application, Docker, Helm, Kubernetes, CI/GitOps and documentation files, but did not include the Terraform `.tf` configuration. Before attempting a fresh Azure deployment, verify that reviewed Terraform source files and any bootstrap manifests are available locally or have been added to the repository. Do not run `terraform apply` without them.
 
-**Status: In progress — core deployment and reliability demonstrations completed; final verification and documentation are pending.**
+## Project objectives
 
-This project provisions and operates a containerized frontend on AKS, packages the application with Helm, applies Kubernetes reliability and scaling controls, and exposes cluster/application metrics through Prometheus and Grafana.
+- Provision a managed Kubernetes environment on Azure using Infrastructure as Code.
+- Containerize a frontend application with Docker.
+- Package Kubernetes resources using Helm.
+- Automate validation, image build, vulnerability reporting and image publishing with GitHub Actions.
+- Publish versioned container images to GitHub Container Registry (GHCR).
+- Use Git as the desired-state source and Argo CD as the application deployment controller.
+- Demonstrate Kubernetes self-healing, health checks, horizontal scaling and release rollback.
+- Expose platform metrics through Prometheus/Grafana.
+- Preserve operational evidence and safely remove non-production cloud infrastructure when it is no longer needed.
+
+## Architecture
+
+```text
+Developer
+   |
+   | push code / chart changes
+   v
+GitHub repository (main)
+   |
+   v
+GitHub Actions
+   |-- validate Kubernetes manifests and Helm chart
+   |-- build Docker image
+   |-- scan image with Trivy
+   |-- publish commit-SHA image to GHCR
+   |-- update GitOps image reference in Git
+   |
+   v
+GitOps configuration in Git
+   |
+   v
+Argo CD  (sole application deployment controller)
+   |
+   v
+Azure Kubernetes Service
+   |-- portfolio namespace
+   |-- portfolio-frontend Deployment / Pods / Service
+   |-- Horizontal Pod Autoscaler
+   |
+   v
+Prometheus metrics -> Grafana dashboards
+```
+
+### Delivery model
+
+1. A developer pushes a source or configuration change to GitHub.
+2. GitHub Actions validates Kubernetes manifests and the Helm chart.
+3. Docker builds the frontend image.
+4. Trivy reports HIGH/CRITICAL image vulnerabilities. The recorded pipeline configuration was non-blocking (`exit-code: "0"`).
+5. The image is published to GHCR using a commit-SHA tag.
+6. The GitOps workflow updates the image SHA in `helm/portfolio-frontend/overrides/ghcr-values.yaml`.
+7. Argo CD detects the Git change and synchronizes the desired state to AKS.
+8. Kubernetes maintains the requested workload state.
+9. Prometheus/Grafana provide metrics for operational review.
+
+**Controller ownership:** GitHub Actions builds and publishes artifacts and updates Git. Argo CD owns application deployment. Avoid independently deploying the same application with Helm while Argo CD manages it.
 
 ## Technology stack
 
-- **Cloud:** Microsoft Azure
-- **Kubernetes:** Azure Kubernetes Service (AKS)
-- **Infrastructure as Code:** Terraform
-- **Containerization:** Docker
-- **Packaging and release management:** Helm
-- **Monitoring:** Prometheus and Grafana
-- **Application image:** `ghcr.io/712aniket/production-style-kubernetes-platform`
+| Technology | Purpose |
+|---|---|
+| Microsoft Azure | Cloud platform |
+| Azure Kubernetes Service (AKS) | Managed Kubernetes control plane and worker infrastructure |
+| Terraform / AzureRM | Infrastructure as Code |
+| Docker | Frontend container image |
+| Kubernetes | Workload orchestration, health, services and autoscaling |
+| Helm | Kubernetes packaging and release history |
+| GitHub | Source control and project collaboration |
+| GitHub Actions | CI validation, build, scan, publish and GitOps image update |
+| GitHub Container Registry (GHCR) | Container image storage |
+| Trivy | Container vulnerability reporting |
+| Argo CD | GitOps continuous delivery and reconciliation |
+| Microsoft Entra ID / Azure RBAC | Authentication and authorization |
+| GitHub OIDC federation | Short-lived identity for workflow-to-Azure authentication |
+| kubectl / kubelogin | Kubernetes administration and Entra authentication |
+| Prometheus / Azure-managed Prometheus integration | Metrics collection |
+| Grafana | Dashboards and metric visualization |
+| Azure CLI | Azure resource and subscription administration |
 
-## Implemented platform capabilities
+## Key environment details
 
-- AKS cluster provisioned with Terraform.
-- Frontend deployed to the `portfolio` namespace.
-- Helm chart used to manage the frontend release.
-- Horizontal Pod Autoscaler configured with a minimum of 2 and maximum of 5 replicas, targeting 60% CPU utilization.
-- Readiness and liveness HTTP probes configured for the frontend.
-- Kubernetes resource requests and limits configured.
-- Prometheus and Grafana deployed for cluster/platform observability.
-- Start/stop helper scripts provided for the AKS project environment.
+| Item | Recorded value |
+|---|---|
+| Azure region | `centralindia` |
+| AKS cluster | `aks-project3-platform` |
+| Resource group | `rg-project3-aks` |
+| AKS-managed node resource group | `MC_rg-project3-aks_aks-project3-platform_centralindia` |
+| Application namespace | `portfolio` |
+| Argo CD namespace | `argocd` |
+| Monitoring namespace | `monitoring` |
+| Helm release | `portfolio-frontend` |
+| Deployment / Service / HPA | `portfolio-frontend` |
+| Argo CD Application | `portfolio-frontend` |
+| Container image | `ghcr.io/712aniket/production-style-kubernetes-platform` |
+| HPA target | 60% CPU |
+| HPA replica range | 2–5 |
 
-## Reliability and lifecycle test results
+These are historical project settings. Confirm the actual configuration before rebuilding; do not assume the old cluster still exists.
 
-| Test | Result | Evidence / notes |
-|---|---|---|
-| HPA scale-out | **Passed** | Load test caused replicas to scale out to 5. |
-| HPA scale-down | **Passed** | After load stopped and the stabilization period elapsed, replicas returned to 2. |
-| Pod self-healing | **Passed** | A frontend pod was deleted; the ReplicaSet created a replacement and the replacement became Ready. |
-| Readiness probe failure | **Demonstrated** | Readiness endpoint was temporarily changed to `/readiness-test-fail`; the affected pod remained Running but NotReady. |
-| Liveness probe failure | **Not executed** | Not included in the completed test evidence. The liveness probe is configured in the deployment. |
-| Helm upgrade | **Passed** | Release upgraded successfully to revision 6 using client-side apply (`--server-side=false`). Deployment subsequently showed 2/2 available replicas. |
-| Helm rollback | **Command succeeded** | Rolled back to revision 3. Helm history showed revision 7 deployed with description `Rollback to 3`. Post-rollback workload health should be checked as part of final verification. |
+## What was implemented and validated
 
-> The readiness failure was a deliberate test condition, not the intended steady state. The Helm upgrade completed successfully after switching to client-side apply. The subsequent rollback returned the Helm release to revision 3.
+| Capability | Recorded result |
+|---|---|
+| AKS provisioned through Terraform | Completed |
+| Docker image build and GHCR publishing | Passed |
+| GitHub Actions validation | Passed |
+| GitOps image SHA update | Passed |
+| Argo CD application synchronization | Synced and Healthy while cluster existed |
+| HPA scale-out | Passed — reached 5 replicas |
+| HPA scale-down | Passed — returned to 2 replicas |
+| Pod self-healing | Passed — deleted Pod was replaced and became Ready |
+| Readiness probe failure scenario | Demonstrated — affected Pod became NotReady |
+| Liveness probe failure scenario | **Not executed** |
+| Helm upgrade | Passed — revision 6 |
+| Helm rollback | Passed — rollback to revision 3 recorded as revision 7 |
+| Post-rollback workload health | 2/2 replicas available |
+| Frontend HTTP check | HTTP 200 |
+| Grafana dashboard validation | Passed — point-in-time metrics inspected |
+| Argo CD self-healing | Passed for a Helm-managed ConfigMap field |
+| ConfigMap extra-key pruning | **Not passed**; an extra key was not pruned because of server-side apply ownership behavior |
+| Later restricted container build | Passed locally, but **not deployed to AKS** |
 
-## Evidence
-
-Screenshots are maintained in:
-
-`docs/evidence/05-testing-reliability/screenshots/`
-
-Current evidence set (use the filenames present in the repository; not every test has a screenshot):
-
-- `01-hpa-scale-out.png`
-- `02-hpa-scale-down.png`
-- `03-pod-self-healing.png`
-- `05-readiness-probe-failure.png`
-- `07-ghcr-image-published.png`
-- `08-helm-rollback.png`
-
-A separate liveness-probe screenshot was not captured because that test was not executed. Do not interpret a missing screenshot as a passing test.
+The Trivy scan was report-only/non-blocking. Do not describe it as a blocking security gate or claim that the image had zero vulnerabilities.
 
 ## Repository layout
 
-- `helm/portfolio-frontend/` — Helm chart for the frontend workload.
-- `terraform/` — Terraform infrastructure configuration.
-- `scripts/` — deployment, lifecycle validation and AKS start/stop helper scripts.
-- `docs/evidence/` — project evidence and test screenshots.
-
-## Useful operational commands
-
-Check the frontend deployment and pods:
-
-```bash
-kubectl get deployment portfolio-frontend -n portfolio
-kubectl get pods -n portfolio -l app=portfolio-frontend
+```text
+.
+├── README.md
+├── docker/
+│   └── frontend/
+│       └── Dockerfile
+├── helm/
+│   └── portfolio-frontend/
+│       ├── Chart.yaml
+│       ├── values.yaml
+│       ├── templates/
+│       └── overrides/
+│           └── ghcr-values.yaml
+├── kubernetes/
+├── scripts/
+├── .github/
+│   └── workflows/
+└── docs/
+    ├── PROJECT3-CHECKPOINT.md
+    ├── PROJECT3-RUNBOOK.md
+    ├── evidence/
+    └── runbooks/
+        ├── 00-REBUILD-AND-INSTALL.md
+        ├── 01-START-STOP.md
+        ├── 02-OPERATIONS-AND-TROUBLESHOOTING.md
+        └── 03-TEARDOWN-AND-COST-CONTROL.md
 ```
 
-Inspect the Helm release history:
+Some local working files and generated Terraform state/plan files were not published. The exact files present in a clone may differ; use `find` and `git ls-files` to inspect what is actually tracked.
+
+## Start here
+
+1. Read this README for the project overview and current status.
+2. Read [`docs/PROJECT3-RUNBOOK.md`](docs/PROJECT3-RUNBOOK.md) for the runbook index and operating principles.
+3. Follow [`00 — Rebuild and install`](docs/runbooks/00-REBUILD-AND-INSTALL.md) before attempting a new deployment.
+4. Follow [`01 — Start and stop`](docs/runbooks/01-START-STOP.md) for day-to-day cluster lifecycle.
+5. Follow [`02 — Operations and troubleshooting`](docs/runbooks/02-OPERATIONS-AND-TROUBLESHOOTING.md) when checking workload health or diagnosing issues.
+6. Follow [`03 — Teardown and cost control`](docs/runbooks/03-TEARDOWN-AND-COST-CONTROL.md) before removing Azure resources.
+
+## Quick local inspection
 
 ```bash
-helm history portfolio-frontend -n portfolio
+git clone https://github.com/712Aniket/production-style-kubernetes-platform.git
+cd production-style-kubernetes-platform
+
+git status --short
+git log -1 --oneline
+find . -maxdepth 3 -type f | sort
+find scripts -maxdepth 1 -type f -print 2>/dev/null
 ```
 
-Check HPA status:
+To check the chart without deploying it (requires Helm):
 
 ```bash
-kubectl get hpa -n portfolio
+helm lint helm/portfolio-frontend
+helm template portfolio-frontend helm/portfolio-frontend -n portfolio
 ```
 
-## Remaining work
+## Security and cost notes
 
-- Perform final post-rollback deployment, pod, probe and HPA health verification.
-- Review and organize the complete evidence set.
-- Record final validation results and project completion status.
+- Never commit `.tfstate`, plan files, secrets, private keys, kubeconfig files or credential exports.
+- Use OIDC federation and least-privilege Azure RBAC instead of long-lived credentials in CI.
+- Review Trivy findings; the historic pipeline did not block on vulnerabilities.
+- Treat Terraform plans as change proposals. Inspect them before applying or destroying anything.
+- Stopping an AKS cluster reduces cluster compute charges but does not necessarily eliminate all charges for separately retained resources.
+- The old Project 3 AKS infrastructure was destroyed and verified. This does not prove the entire Azure subscription has zero charges.
 
-## Important
+## Current project status
 
-This project uses Azure resources that may incur charges. Stop the AKS cluster when it is not needed, while remembering that attached disks, public IP addresses and load balancers may continue to incur costs.
+**Implementation and major validation: completed.**
+**Azure infrastructure: intentionally decommissioned.**
+**Azure Boards work-item reconciliation: deferred.**
+**Additional hardening and liveness-probe failure test: outstanding.**
 
-## Automated CI/CD and GitOps Deployment
-
-The project implements an automated CI/CD and GitOps deployment pipeline using GitHub Actions, GitHub Container Registry (GHCR), Argo CD and Azure Kubernetes Service (AKS).
-
-### Deployment Workflow
-
-1. GitHub Actions validates Kubernetes manifests and Helm charts.
-2. Docker builds the application image.
-3. Trivy scans the image for HIGH and CRITICAL vulnerabilities.
-4. The image is published to GHCR with a commit-SHA tag.
-5. GitHub Actions automatically updates the Helm GitOps image tag.
-6. Argo CD detects the Git change and synchronizes the application to AKS.
-7. Kubernetes maintains the desired application state.
-
-### Security and Access
-
-- GitHub Actions uses scoped GitHub token permissions.
-- Azure OIDC integration has been configured and tested.
-- AKS uses Microsoft Entra authentication and Azure RBAC.
-- Trivy vulnerability scanning is integrated into CI.
-- Argo CD automated synchronization and self-healing are enabled.
-
-**Important:** Trivy currently reports vulnerabilities without blocking the pipeline. Additional security hardening and verification remain planned.
-
-### Current Deployment Status
-
-- GitHub Actions CI: Successful.
-- GHCR image publishing: Successful.
-- Automated GitOps image update: Successful.
-- Argo CD: Synced and Healthy.
-- AKS application pods: 2/2 Running and Ready.
-- Deployed image SHA: Matches the GitOps configuration.
-
-See [Project 3 Operational Runbook](docs/PROJECT3-RUNBOOK.md) for deployment, troubleshooting, rollback and operational procedures.
-
-## Cost Considerations
-
-This project uses Azure resources that may incur charges. Review AKS, monitoring, disks, networking and other retained resources before stopping or deleting infrastructure.
+See the runbooks for the safe path to rebuild and operate the project.
