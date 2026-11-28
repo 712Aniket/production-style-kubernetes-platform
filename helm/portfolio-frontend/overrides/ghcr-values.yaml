@@ -1,4 +1,4 @@
 image:
   repository: ghcr.io/712aniket/production-style-kubernetes-platform
-  tag: "81b5acb0cad36407bb789917f4c2b4394e4480e3"
+  tag: "3eb1b0251011ed8b809fe01c6d90f8bc55043972"
   pullPolicy: IfNotPresent
