@@ -2,9 +2,11 @@
 
 A hands-on platform engineering project demonstrating how to package, validate, publish and operate a containerized application on **Azure Kubernetes Service (AKS)** using **Terraform, Docker, Kubernetes, Helm, GitHub Actions, GHCR, Argo CD, Prometheus and Grafana**.
 
-> **Current environment status — 28 November 2026:** The Project 3 AKS cluster and its Azure resource groups were intentionally destroyed after implementation and validation. This repository preserves the source, configuration examples and evidence; it is not currently a live deployment. The runbooks explain how to inspect, rebuild, operate and safely decommission the platform.
+> **Current environment status — 2 December 2026:** The Project 3 AKS cluster and its Azure resource groups were intentionally destroyed after implementation and validation on 28 November 2026. No live Project 3 AKS deployment is expected. This repository preserves the application, Docker, Helm, Kubernetes, CI/GitOps source and validation evidence.
 >
-> **Important redeployment note:** The last recorded GitHub publication contained the application, Docker, Helm, Kubernetes, CI/GitOps and documentation files, but did not include the Terraform `.tf` configuration. Before attempting a fresh Azure deployment, verify that reviewed Terraform source files and any bootstrap manifests are available locally or have been added to the repository. Do not run `terraform apply` without them.
+> **Terraform/redeployment safety:** The published repository intentionally does not contain an approved reusable Terraform deployment configuration. A local generated import snapshot exists in a working directory, but it describes the destroyed AKS/resource-group configuration and is not a reviewed redeployment baseline. The local workspace also contains a Terraform state backup with sensitive fields; the entire local `terraform/` directory is excluded from Git. Do not run `terraform apply` until a complete, reviewed configuration, protected backend and scoped lifecycle are deliberately prepared.
+
+
 
 ## Project objectives
 
@@ -164,6 +166,20 @@ The Trivy scan was report-only/non-blocking. Do not describe it as a blocking se
 
 Some local working files and generated Terraform state/plan files were not published. The exact files present in a clone may differ; use `find` and `git ls-files` to inspect what is actually tracked.
 
+## Terraform adoption and future lifecycle strategy
+
+The previous Project 3 AKS environment has been destroyed. The generated Terraform import snapshot in the local working directory is not approved for publication or reuse as a deployment baseline. It describes the old resource group/AKS configuration and must remain local-only with its associated state backup.
+
+For any future redeployment, retain the agreed incremental adoption approach:
+
+1. Preserve and codify the existing working Azure, AKS, Kubernetes, Prometheus and Grafana setup first when those components exist.
+2. Import existing project-owned resources into Terraform state where appropriate; avoid rebuilding working components unnecessarily.
+3. Add each new capability and configuration to Terraform and Git as it is introduced.
+4. Use a protected remote state backend with locking, backups, strict state/secret protection and reviewed plans.
+5. Provide a controlled deploy → validate → destroy lifecycle. The destroy guard must confirm the active subscription and restrict deletion to `rg-project3-aks` plus its AKS-managed node resource group. It must never target Project 1's `rg-portfolio` or unrelated resources.
+
+No one-command deploy/destroy lifecycle is currently claimed as implemented. It is a requirement for a future reviewed deployment workflow, not a reason to rebuild the environment now.
+
 ## Start here
 
 1. Read this README for the project overview and current status.
@@ -204,8 +220,9 @@ helm template portfolio-frontend helm/portfolio-frontend -n portfolio
 ## Current project status
 
 **Implementation and major validation: completed.**
-**Azure infrastructure: intentionally decommissioned.**
-**Azure Boards work-item reconciliation: deferred.**
+**Azure infrastructure: intentionally decommissioned and verified.**
+**Terraform redeployment source: not approved/published; local generated snapshot excluded.**
+**Azure Boards reconciliation artifacts: retained in the local reconciliation backup and excluded from publication.**
 **Additional hardening and liveness-probe failure test: outstanding.**
 
-See the runbooks for the safe path to rebuild and operate the project.
+Known validation boundaries are documented above: liveness-probe failure was not executed, ConfigMap extra-key pruning did not pass, the later restricted image was not deployed to AKS, and the historical Trivy scan was non-blocking. No Azure rebuild is required to close the current portfolio project.

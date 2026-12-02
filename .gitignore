@@ -56,3 +56,5 @@ __pycache__/
 
 # Temporary backups
 *.bak
+# Local-only generated Terraform import snapshot and state; not approved for publication
+/terraform/

@@ -10,17 +10,15 @@ operating, troubleshooting and decommissioning the platform.
 
 ## Current Environment Status
 
-**Last updated:** 28 November 2026
+**Last updated:** 2 December 2026
 
 The original Azure Kubernetes Service (AKS) cluster,
 `aks-project3-platform`, and its Project 3 resource groups were
 intentionally destroyed after implementation and validation.
 
-The repository preserves the application source, Kubernetes
-configuration, Helm chart, CI/GitOps workflows and evidence.
+The repository preserves the application source, Kubernetes configuration, Helm chart, CI/GitOps workflows and evidence. The public repository does not include an approved Terraform deployment configuration; a generated local import snapshot is excluded because it describes the destroyed cluster and has a sensitive state backup.
 
-A fresh deployment requires reviewed Terraform infrastructure
-configuration. Do not assume the old cluster still exists.
+A future deployment requires reviewed Terraform source and a protected backend. Do not assume the old cluster still exists or run Terraform apply from the local snapshot.
 
 ## Runbook Directory
 
@@ -69,7 +67,7 @@ Before executing any Azure or Kubernetes command:
 - Review Terraform configuration and plans before applying them.
 - Do not use an old Terraform state backup to recreate a new environment.
 - Never commit Terraform state, plan files, credentials or private keys.
-- Preserve Project 1 and Project 2 resources.
+- Keep any future Project 3 teardown strictly scoped to `rg-project3-aks` and its AKS-managed node resource group. Do not touch the live Project 1 `rg-portfolio` resources. Project 2 monitoring infrastructure has been decommissioned.
 - Do not delete shared storage, identities, registries or monitoring resources
   without independently confirming ownership.
 - Review Azure costs before and after running the non-production environment.

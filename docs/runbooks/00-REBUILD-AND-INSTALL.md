@@ -6,6 +6,12 @@ Use this procedure when preparing a workstation and recreating the Project 3 pla
 
 This is a controlled rebuild procedure, not a one-command installer. The original environment has been decommissioned, and the last recorded GitHub publication did not include the Terraform `.tf` source files. **Do not proceed to Terraform apply until the reviewed infrastructure source and required bootstrap configuration have been recovered or deliberately added to the repository.**
 
+## Terraform adoption requirements
+
+The previous environment is deleted. Follow the incremental approach: first codify the already-working setup when resources exist, import project-owned resources where appropriate, and add new capabilities to Terraform and Git as the project evolves. Do not rebuild working components unnecessarily.
+
+The local generated import snapshot is not approved for deployment and contains old AKS/resource-group settings. The local state backup contains sensitive fields. Keep the entire local `terraform/` directory outside Git. A future deploy/validate/destroy workflow must use protected remote state, locking, backups, subscription/ownership checks and a destroy scope limited to the exact Project 3 resource groups. No such one-command lifecycle is claimed as currently ready.
+
 ## 1. Pre-flight checklist
 
 You need:

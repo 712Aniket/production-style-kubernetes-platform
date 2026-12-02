@@ -1,57 +1,76 @@
-# Project 3 - Kubernetes Platform Engineering
+# Project 3 — Kubernetes Platform Engineering Checkpoint
 
-Checkpoint date: 28 November 2026
+**Checkpoint updated:** 2 December 2026
 
-## Completed
+**Environment status:** Azure AKS environment intentionally decommissioned after validation (28 November 2026). No live Project 3 cluster is expected.
 
-- AKS cluster deployed and operational.
-- Frontend deployed and managed through Helm.
-- Docker image published to GitHub Container Registry (GHCR).
-- HPA configured with CPU target 60%, minimum 2 and maximum 5 replicas.
-- HPA scale-out validated up to 5 replicas.
-- HPA scale-down validated back to 2 replicas.
-- Pod self-healing validated after pod deletion.
-- Readiness probe failure scenario demonstrated.
-- Helm upgrade completed successfully.
-- Helm rollback completed successfully; revision 7 deployed.
-- Post-rollback deployment health verified: 2/2 available.
-- Frontend HTTP response verified: HTTP 200.
-- Readiness probe path verified: `/`.
-- Prometheus and Grafana operational.
-- AKS Kubernetes Operations dashboard validated with live metrics.
-- Dashboard showed 1 ready node, 20 running pods, 0 failed pods and 5 healthy deployments.
-- Terraform import and plan validation completed with no changes.
+## Completed implementation and validation
 
-## Reliability Test Results
+- AKS cluster provisioned through Terraform and operated in `centralindia`.
+- Frontend container built and published to GHCR.
+- Kubernetes manifests and Helm chart validated in GitHub Actions.
+- GitOps image SHA update workflow passed; Argo CD synchronized the application while AKS existed.
+- HPA scale-out validated to 5 replicas and scale-down to 2 replicas.
+- Pod self-healing validated after deleting a Pod.
+- Readiness-probe failure behavior demonstrated; affected Pod became NotReady.
+- Helm upgrade completed (revision 6) and rollback completed (revision 7); post-rollback workload showed 2/2 replicas available.
+- Frontend HTTP response verified as HTTP 200.
+- Prometheus/Grafana dashboard and point-in-time metrics were inspected.
+- Argo CD self-healing was demonstrated for a Helm-managed ConfigMap field.
+- Terraform import/plan validation was recorded as a no-change plan before teardown.
+- Azure teardown was completed and verified: the Project 3 resource group and AKS-managed node resource group were absent, the AKS cluster was absent, and the Terraform state list was empty.
+
+## Reliability and security test results
 
 | Test | Result |
 |---|---|
-| HPA scale-out | PASS |
-| HPA scale-down | PASS |
+| HPA scale-out | PASS — 5 replicas |
+| HPA scale-down | PASS — 2 replicas |
 | Pod self-healing | PASS |
-| Readiness probe failure | PASS |
-| Liveness probe failure | Not executed |
+| Readiness-probe failure | PASS |
+| Liveness-probe failure | Not executed |
 | Helm upgrade | PASS |
 | Helm rollback | PASS |
-| Frontend HTTP check | PASS - HTTP 200 |
-| Readiness path | PASS - `/` |
-| Grafana metrics validation | PASS |
+| Frontend HTTP | PASS — 200 |
+| Grafana metrics review | PASS — point-in-time evidence |
+| ConfigMap extra-key pruning | Not passed — server-side apply ownership behavior prevented pruning |
+| Later restricted container build | Passed locally, not deployed to AKS |
+| Trivy blocking gate | Not implemented — historical scan was report-only/non-blocking |
 
-## Remaining Closeout Tasks
+## Azure decommissioning record
 
-1. Save final Grafana and rollback evidence.
-2. Review and update README documentation.
-3. Verify Git changes and push only approved project files.
-4. Review Azure resources and stop AKS when finished to control costs.
+The AKS environment was deliberately destroyed after implementation and reliability validation. The historical teardown recorded a plan with 2 resources to destroy and an apply result of 0 added, 0 changed, 2 destroyed. Follow-up checks showed `rg-project3-aks` absent, the AKS-managed node resource group absent, no matching AKS cluster, and an empty Terraform state list.
 
-## Scope and Constraints
+This is a Project 3 teardown record only. It does not claim that the whole Azure subscription has zero charges. The separate December 2 subscription cleanup addressed Project 1/2 monitoring and state resources.
 
-- Azure AKS only. Do not introduce Minikube.
-- Preserve Project 1 and Project 2 resources.
-- Avoid unnecessary Azure spending.
-- Do not commit Terraform state, secrets or temporary files.
+## Repository and Terraform safety
 
-## Project Status
+The public repository intentionally does not publish a deployable Project 3 Terraform configuration. A local generated import snapshot exists in a working directory, but it describes the destroyed AKS/resource-group configuration and is not a reviewed reusable deployment baseline. The same local Terraform workspace contains a state backup with sensitive fields. Keep the entire local `terraform/` directory out of Git; never commit state, plan files, credentials, kubeconfig or private keys.
 
-Core platform implementation and major reliability validations are complete.
-Final documentation, evidence collection and Azure cleanup remain.
+The established incremental Terraform adoption strategy remains the standard for any future Project 3 redeployment:
+
+1. Preserve and codify the existing working Azure/AKS/Kubernetes/Prometheus/Grafana setup first when it exists.
+2. Import existing project-owned resources into the reviewed state where appropriate; do not rebuild working components unnecessarily.
+3. Add each new capability/configuration to Terraform and Git as the project evolves.
+4. Use a protected remote backend, state locking, backups, secret/state protection and explicit plan review.
+5. Provide a controlled deploy → validate → destroy lifecycle with checks that teardown is scoped only to the exact Project 3 resource group and AKS-managed node resource group.
+
+Because the former cluster has been destroyed and the published repository lacks approved Terraform source, no `terraform apply` should be run until a complete configuration and state/backend design are reviewed and intentionally published.
+
+## Remaining validation boundaries
+
+- Liveness-probe failure simulation was not executed.
+- ConfigMap extra-key pruning was not successful.
+- The later restricted container image was not deployed to AKS.
+- Trivy did not block CI on vulnerability findings.
+- Azure Boards reconciliation scripts, generated review exports, AKS reference snapshots and dashboard evidence are preserved in the local reconciliation backup and excluded from publication.
+
+## Final status
+
+**Core implementation and major validation:** completed.
+
+**Azure infrastructure:** intentionally decommissioned.
+
+**Documentation:** updated to reflect actual teardown and known validation boundaries.
+
+**Optional reliability/security hardening:** may be completed in a future iteration; no rebuild is required now.

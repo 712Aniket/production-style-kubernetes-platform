@@ -1,3 +1,5 @@
+> **Completed historical teardown — 28 November 2026.** The Project 3 resource group, AKS cluster and AKS-managed node resource group were removed and verified. Do not rerun the destroy procedure against the current subscription. This file records the procedure and evidence only.
+
 # Runbook 03 — Teardown and Cost Control
 
 ## Purpose
@@ -19,7 +21,7 @@ Historical Project 3 resource names:
 - AKS cluster: `aks-project3-platform`.
 - AKS-managed node resource group: `MC_rg-project3-aks_aks-project3-platform_centralindia`.
 
-Preserve Project 1 and Project 2 resources. Do not delete shared storage, registries, identities, monitoring resources or other resource groups merely because they appear related.
+A future Project 3 teardown must target only `rg-project3-aks` and the matching AKS-managed node resource group. Never target Project 1's live `rg-portfolio` resources. Project 2 monitoring infrastructure has already been decommissioned. Do not delete shared storage, identities, registries or any other resource group.
 
 ## 2. Prepare evidence and repository
 
@@ -115,16 +117,12 @@ Keep:
 
 Never publish Terraform state, plan files, secrets, kubeconfig, private keys or access tokens.
 
-## 8. Completion checklist
+## 8. Historical completion checklist
 
-- [ ] Correct subscription and Terraform workspace confirmed.
-- [ ] Project 1/Project 2/shared resources excluded.
-- [ ] Evidence and Git changes preserved.
-- [ ] Destroy plan reviewed resource by resource.
-- [ ] Reviewed destroy plan applied.
-- [ ] Project 3 resource group absent.
-- [ ] AKS cluster absent.
-- [ ] AKS-managed node resource group absent.
-- [ ] Terraform state contains no remaining Project 3 resources.
-- [ ] Remaining subscription costs reviewed separately.
-- [ ] Teardown date and result recorded.
+- [x] Project 3 teardown plan reviewed and applied.
+- [x] Project 3 resource group absent.
+- [x] AKS cluster absent.
+- [x] AKS-managed node resource group absent.
+- [x] Terraform state empty after teardown.
+- [x] Teardown date and result recorded.
+- [ ] Final post-decommission billing review after Azure cost data refreshes.
